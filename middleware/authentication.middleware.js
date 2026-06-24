@@ -1,26 +1,28 @@
 const jwt = require('jsonwebtoken');
-
+const httpStatus = require('http-status');
 const config = require('../config/config');
+const APIError = require('../server/helpers/APIError');
 
-const verifyToken = (req, res, next) => {
-  let token = req.body.token || req.query.token || req.headers['x-access-token'];
+const authenticate = (req, res, next) => {
+  const authHeader = req.header('Authorization');
 
-  if (req.header('Authorization')) {
-    token = req.header('Authorization').replace('Bearer ', '');
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return next(
+      new APIError('Authentication required', httpStatus.UNAUTHORIZED, true)
+    );
   }
 
-  if (!token) {
-    return res.status(403).send('No authentication parameters provided in request');
-  }
+  const token = authHeader.replace('Bearer ', '');
+
   try {
-    const decoded = jwt.verify(token, config.jwtSecret);
-    req.user = decoded;
+    req.user = jwt.verify(token, config.jwtSecret);
+    return next();
   } catch (err) {
-    if (err.name === 'TokenExpiredError')
-      return res.status(401).send({ ...err, message: 'Session Expired' });
-    return res.status(401).send(err);
+    if (err.name === 'TokenExpiredError') {
+      return next(new APIError('Session expired', httpStatus.UNAUTHORIZED, true));
+    }
+    return next(new APIError('Invalid token', httpStatus.UNAUTHORIZED, true));
   }
-  next();
 };
 
-module.exports = verifyToken;
+module.exports = authenticate;

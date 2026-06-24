@@ -1,20 +1,37 @@
 const express = require('express');
-const {
-  restrictContentHeadersTo
-} = require('../../middleware/authorization.middleware');
-const router = new express.Router();
+const { validate } = require('express-validation');
+const asyncHandler = require('../../middleware/asyncHandler');
+const { authorizeRoles } = require('../../middleware/authorization.middleware');
 const userController = require('./user.controller');
+const userValidation = require('./user.validation');
 
-router.route('/user').post(userController.createUser);
+const router = express.Router();
 
-router.route('/users').get(userController.getUsers);
+router.get('/user-me', asyncHandler(userController.loadUser));
 
-router
-  .route('/user/:userID')
-  .get(userController.getUser)
-  .delete(userController.deleteUser)
-  .put(userController.updateUser);
+router.get(
+  '/users',
+  authorizeRoles('admin'),
+  validate(userValidation.getUsers),
+  asyncHandler(userController.getUsers)
+);
 
-router.route('/user-me').get(userController.loadUser);
+router.get(
+  '/user/:userID',
+  validate(userValidation.userIdParam),
+  asyncHandler(userController.getUser)
+);
+
+router.put(
+  '/user/:userID',
+  validate(userValidation.updateUser),
+  asyncHandler(userController.updateUser)
+);
+
+router.delete(
+  '/user/:userID',
+  validate(userValidation.userIdParam),
+  asyncHandler(userController.deleteUser)
+);
 
 module.exports = router;

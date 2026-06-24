@@ -1,19 +1,42 @@
 const express = require('express');
-const {
-  restrictContentHeadersTo
-} = require('../../middleware/authorization.middleware');
-const router = new express.Router();
+const { validate } = require('express-validation');
+const rateLimit = require('express-rate-limit');
+const config = require('../../config/config');
+const asyncHandler = require('../../middleware/asyncHandler');
+const { restrictContentHeadersTo } = require('../../middleware/authorization.middleware');
 const userController = require('./user.controller');
+const userValidation = require('./user.validation');
 
-router
-  .route('/user/login')
-  .post([restrictContentHeadersTo(['application/json'])], userController.login);
+const router = express.Router();
 
-router
-  .route('/user/logout')
-  .post(
-    [restrictContentHeadersTo(['application/json'])],
-    userController.logout
-  );
+const authLimiter = rateLimit({
+  windowMs: config.authRateLimit.windowMs,
+  max: config.authRateLimit.max,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { status: 'error', message: 'Too many authentication attempts, please try again later' }
+});
+
+router.post(
+  '/user/login',
+  authLimiter,
+  restrictContentHeadersTo(['application/json']),
+  validate(userValidation.login),
+  asyncHandler(userController.login)
+);
+
+router.post(
+  '/user/logout',
+  restrictContentHeadersTo(['application/json']),
+  asyncHandler(userController.logout)
+);
+
+router.post(
+  '/user/register',
+  authLimiter,
+  restrictContentHeadersTo(['application/json']),
+  validate(userValidation.register),
+  asyncHandler(userController.register)
+);
 
 module.exports = router;

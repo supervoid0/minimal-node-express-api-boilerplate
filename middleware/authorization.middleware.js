@@ -1,33 +1,43 @@
-const APIError = require('../server/helpers/APIError');
 const httpStatus = require('http-status');
+const APIError = require('../server/helpers/APIError');
 
 exports.restrictContentHeadersTo =
   (allowedContentHeaderTypes = ['application/json']) =>
   (req, res, next) => {
     const reqContentHeader = req.header('Content-Type');
 
-    if (!reqContentHeader)
-      next(
+    if (!reqContentHeader) {
+      return next(
         new APIError(
           'No Content-Type header found in request.',
-          httpStatus.METHOD_NOT_ALLOWED,
+          httpStatus.UNSUPPORTED_MEDIA_TYPE,
           true
         )
       );
+    }
 
-    const reqContentHeaderContainsAllowedHeaderType = allowedContentHeaderTypes.some(
-      allowedHeaderType => reqContentHeader.includes(allowedHeaderType)
+    const isAllowed = allowedContentHeaderTypes.some(allowedHeaderType =>
+      reqContentHeader.includes(allowedHeaderType)
     );
 
-    if (reqContentHeaderContainsAllowedHeaderType) next();
-    else
-      next(
+    if (!isAllowed) {
+      return next(
         new APIError(
-          `The endpoint you are trying to reach only accepts the following Content-Type header(s): ${allowedContentHeaderTypes.join(
-            ', '
-          )}. This request contained Content-Type ${reqContentHeader}`,
-          httpStatus.METHOD_NOT_ALLOWED,
+          `This endpoint only accepts Content-Type: ${allowedContentHeaderTypes.join(', ')}`,
+          httpStatus.UNSUPPORTED_MEDIA_TYPE,
           true
         )
       );
+    }
+
+    return next();
+  };
+
+exports.authorizeRoles =
+  (...roles) =>
+  (req, res, next) => {
+    if (!req.user || !roles.includes(req.user.role)) {
+      return next(new APIError('Forbidden', httpStatus.FORBIDDEN, true));
+    }
+    return next();
   };
