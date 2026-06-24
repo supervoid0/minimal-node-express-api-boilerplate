@@ -1,30 +1,35 @@
 const jwt = require('jsonwebtoken');
-const bcrypt = require('bcryptjs');
 const httpStatus = require('http-status');
 const config = require('../../config/config');
 const APIError = require('../helpers/APIError');
+const { parseQuery } = require('../helpers/common');
+const { ADMIN_USER_TYPES } = require('./user.constants');
 const userHelper = require('./user.helper');
+
+const isAdmin = userType => ADMIN_USER_TYPES.includes(userType);
 
 const sanitizeUser = user => {
   if (!user) {
     return null;
   }
 
-  const { password, __v, _id, ...safeUser } = user;
+  const safeUser = { ...user };
+  delete safeUser.password;
+  delete safeUser.__v;
+  delete safeUser._id;
   return safeUser;
 };
 
-const createToken = user => {
-  return jwt.sign(
+const createToken = user =>
+  jwt.sign(
     {
       user_id: user.userID,
       email: user.email,
-      role: user.role
+      userType: user.userType
     },
     config.jwtSecret,
     { expiresIn: config.jwtExpiration }
   );
-};
 
 exports.register = async payload => {
   const existingUser = await userHelper.getUser({ email: payload.email });
@@ -32,20 +37,25 @@ exports.register = async payload => {
     throw new APIError('Email already registered', httpStatus.CONFLICT, true);
   }
 
-  const user = await userHelper.createUser(payload);
+  const user = await userHelper.createUser({
+    firstName: payload.firstName,
+    lastName: payload.lastName,
+    email: payload.email,
+    password: payload.password,
+    ...(payload.userType && { userType: payload.userType })
+  });
+
   return sanitizeUser(user.toJSON ? user.toJSON() : user);
 };
 
 exports.login = async ({ email, password }) => {
-  const user = await userHelper.getUser({ email });
-
-  const isValid = user && (await bcrypt.compare(password, user.password));
-  if (!isValid) {
-    throw new APIError('Invalid email or password', httpStatus.UNAUTHORIZED, true);
+  try {
+    const user = await userHelper.findByCredentials(email, password);
+    const token = createToken(user);
+    return { user: sanitizeUser(user), token };
+  } catch (err) {
+    throw new APIError(err.message, httpStatus.UNAUTHORIZED, true);
   }
-
-  const token = createToken(user);
-  return { user: sanitizeUser(user), token };
 };
 
 exports.getProfile = async userID => {
@@ -57,12 +67,22 @@ exports.getProfile = async userID => {
 };
 
 exports.getUsers = async query => {
-  const users = await userHelper.getUsers(query);
-  return { users };
+  const { parsedQuery, pagination } = parseQuery(query);
+  const { users, total } = await userHelper.getUsers(parsedQuery, pagination);
+
+  return {
+    users,
+    meta: {
+      page: pagination.page + 1,
+      limit: pagination.limit,
+      total,
+      pages: Math.ceil(total / pagination.limit) || 1
+    }
+  };
 };
 
 exports.getUserById = async (userID, requester) => {
-  if (requester.role !== 'admin' && requester.user_id !== userID) {
+  if (!isAdmin(requester.userType) && requester.user_id !== userID) {
     throw new APIError('Forbidden', httpStatus.FORBIDDEN, true);
   }
 
@@ -74,12 +94,12 @@ exports.getUserById = async (userID, requester) => {
 };
 
 exports.updateUser = async (userID, payload, requester) => {
-  if (requester.role !== 'admin' && requester.user_id !== userID) {
+  if (!isAdmin(requester.userType) && requester.user_id !== userID) {
     throw new APIError('Forbidden', httpStatus.FORBIDDEN, true);
   }
 
-  if (requester.role !== 'admin' && payload.role) {
-    throw new APIError('Cannot change role', httpStatus.FORBIDDEN, true);
+  if (!isAdmin(requester.userType) && payload.userType) {
+    throw new APIError('Cannot change user type', httpStatus.FORBIDDEN, true);
   }
 
   const user = await userHelper.updateUser({ userID }, payload);
@@ -91,7 +111,7 @@ exports.updateUser = async (userID, payload, requester) => {
 };
 
 exports.deleteUser = async (userID, requester) => {
-  if (requester.role !== 'admin' && requester.user_id !== userID) {
+  if (!isAdmin(requester.userType) && requester.user_id !== userID) {
     throw new APIError('Forbidden', httpStatus.FORBIDDEN, true);
   }
 
@@ -103,6 +123,6 @@ exports.deleteUser = async (userID, requester) => {
   return { userID };
 };
 
-exports.logout = () => {
-  return { message: 'Logged out successfully. Discard the token on the client.' };
-};
+exports.logout = () => ({
+  message: 'Logged out successfully. Discard the token on the client.'
+});

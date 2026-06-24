@@ -1,22 +1,24 @@
 {
   "name": "backend",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Production-ready Express + Mongoose API boilerplate",
   "main": "index.js",
   "author": "Md Nazmus Sabab",
   "license": "MIT",
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=20.0.0"
   },
   "scripts": {
     "start": "node index.js",
     "start:local": "nodemon index.js",
+    "prepare": "husky",
     "test": "cross-env NODE_ENV=test jest --runInBand --forceExit",
     "test:coverage": "cross-env NODE_ENV=test jest --runInBand --coverage --forceExit",
     "lint": "eslint . --ext .js",
-    "format": "prettier --write \"**/*.{js,json,md}\""
+    "format": "prettier --write \"**/*.{js,json,md,yml,yaml}\""
   },
   "dependencies": {
+    "@applicationSchema/schemas": "file:../Boilerplate-application-schema",
     "bcryptjs": "^2.4.3",
     "compression": "^1.7.4",
     "cookie-parser": "^1.4.6",
@@ -32,12 +34,16 @@
     "method-override": "^3.0.0",
     "mongoose": "^8.6.3",
     "pino": "^9.4.0",
-    "pino-http": "^10.3.0"
+    "pino-http": "^10.3.0",
+    "prom-client": "^15.1.3"
   },
   "devDependencies": {
     "cross-env": "^7.0.3",
     "eslint": "^8.57.1",
+    "eslint-config-prettier": "^9.1.0",
+    "husky": "^9.1.6",
     "jest": "^29.7.0",
+    "lint-staged": "^15.2.10",
     "nodemon": "^3.1.7",
     "pino-pretty": "^11.2.2",
     "prettier": "^3.3.3",

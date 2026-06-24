@@ -7,12 +7,14 @@ const methodOverride = require('method-override');
 const rateLimit = require('express-rate-limit');
 const pinoHttp = require('pino-http');
 const path = require('path');
-
 const mongoose = require('mongoose');
 
 const config = require('./config');
 const routes = require('../index.route');
 const logger = require('../utils/logger');
+const { sendError } = require('../utils/response');
+const { register: metricsRegister } = require('../utils/metrics');
+const requestId = require('../middleware/requestId');
 const { notFound, errorConverter, errorHandler } = require('../middleware/errorHandler');
 
 const app = express();
@@ -23,11 +25,14 @@ if (config.trustProxy) {
 
 app.disable('x-powered-by');
 
+app.use(requestId);
+
 app.use(
   pinoHttp({
     logger,
+    genReqId: req => req.id,
     autoLogging: {
-      ignore: req => req.url === '/health' || req.url === '/ready'
+      ignore: req => ['/health', '/ready', '/metrics'].includes(req.url)
     }
   })
 );
@@ -41,7 +46,8 @@ app.use(
 app.use(
   cors({
     origin: config.corsOrigins.includes('*') ? true : config.corsOrigins,
-    credentials: true
+    credentials: true,
+    exposedHeaders: ['X-Request-Id']
   })
 );
 
@@ -57,7 +63,12 @@ app.use(
     max: config.rateLimit.max,
     standardHeaders: true,
     legacyHeaders: false,
-    message: { status: 'error', message: 'Too many requests, please try again later' }
+    handler: (_req, res) =>
+      sendError(res, {
+        status: 429,
+        message: 'Too many requests, please try again later',
+        code: 'RATE_LIMIT_EXCEEDED'
+      })
   })
 );
 
@@ -80,6 +91,13 @@ app.get('/ready', async (_req, res) => {
     return res.status(503).json({ status: 'error', message: 'Database not ready' });
   }
 });
+
+if (config.metricsEnabled) {
+  app.get('/metrics', async (_req, res) => {
+    res.set('Content-Type', metricsRegister.contentType);
+    res.end(await metricsRegister.metrics());
+  });
+}
 
 app.use('/site', routes);
 

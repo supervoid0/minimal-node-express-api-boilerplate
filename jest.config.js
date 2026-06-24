@@ -3,8 +3,7 @@ module.exports = {
   testMatch: ['**/tests/**/*.test.js'],
   setupFilesAfterEnv: ['<rootDir>/tests/setup.js'],
   moduleNameMapper: {
-    '^@applicationSchema/schemas$': '<rootDir>/tests/mocks/applicationSchema.js',
-    '^@application/schemas$': '<rootDir>/tests/mocks/applicationSchemas.js'
+    '^@applicationSchema/schemas$': '<rootDir>/tests/mocks/applicationSchema.js'
   },
   collectCoverageFrom: [
     'server/**/*.js',

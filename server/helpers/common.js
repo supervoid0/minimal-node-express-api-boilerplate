@@ -9,8 +9,8 @@ exports.parseQuery = query => {
     parsedQuery.email = query.email;
   }
 
-  if (query.role) {
-    parsedQuery.role = query.role;
+  if (query.userType) {
+    parsedQuery.userType = query.userType;
   }
 
   delete parsedQuery.limit;

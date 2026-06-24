@@ -34,9 +34,9 @@ exports.restrictContentHeadersTo =
   };
 
 exports.authorizeRoles =
-  (...roles) =>
+  (...userTypes) =>
   (req, res, next) => {
-    if (!req.user || !roles.includes(req.user.role)) {
+    if (!req.user || !userTypes.includes(req.user.userType)) {
       return next(new APIError('Forbidden', httpStatus.FORBIDDEN, true));
     }
     return next();

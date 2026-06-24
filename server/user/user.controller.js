@@ -1,42 +1,54 @@
 const httpStatus = require('http-status');
 const userService = require('./user.service');
+const { sendSuccess, sendPaginated } = require('../../utils/response');
 
 exports.register = async (req, res) => {
   const user = await userService.register(req.body);
-  res.status(httpStatus.CREATED).json({ user, message: 'User created successfully' });
+  sendSuccess(res, {
+    status: httpStatus.CREATED,
+    message: 'User created successfully',
+    data: { user }
+  });
 };
 
 exports.login = async (req, res) => {
-  const payload = await userService.login(req.body);
-  res.status(httpStatus.OK).json({ payload, message: 'Successfully logged in' });
+  const { user, token } = await userService.login(req.body);
+  sendSuccess(res, {
+    message: 'Successfully logged in',
+    data: { user, token }
+  });
 };
 
 exports.logout = async (_req, res) => {
   const result = await userService.logout();
-  res.status(httpStatus.OK).json(result);
+  sendSuccess(res, { message: result.message, data: null });
 };
 
 exports.loadUser = async (req, res) => {
   const user = await userService.getProfile(req.user.user_id);
-  res.status(httpStatus.OK).json({ user, message: 'User loaded' });
+  sendSuccess(res, { message: 'User loaded', data: { user } });
 };
 
 exports.getUsers = async (req, res) => {
-  const result = await userService.getUsers(req.query);
-  res.status(httpStatus.OK).json({ ...result, message: 'Users fetched successfully' });
+  const { users, meta } = await userService.getUsers(req.query);
+  sendPaginated(res, {
+    message: 'Users fetched successfully',
+    data: users,
+    meta
+  });
 };
 
 exports.getUser = async (req, res) => {
   const user = await userService.getUserById(req.params.userID, req.user);
-  res.status(httpStatus.OK).json({ user, message: 'User fetched successfully' });
+  sendSuccess(res, { message: 'User fetched successfully', data: { user } });
 };
 
 exports.updateUser = async (req, res) => {
   const user = await userService.updateUser(req.params.userID, req.body, req.user);
-  res.status(httpStatus.OK).json({ user, message: 'User updated successfully' });
+  sendSuccess(res, { message: 'User updated successfully', data: { user } });
 };
 
 exports.deleteUser = async (req, res) => {
-  const user = await userService.deleteUser(req.params.userID, req.user);
-  res.status(httpStatus.OK).json({ user, message: 'User deleted successfully' });
+  const result = await userService.deleteUser(req.params.userID, req.user);
+  sendSuccess(res, { message: 'User deleted successfully', data: result });
 };

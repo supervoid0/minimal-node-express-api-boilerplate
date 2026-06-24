@@ -1,4 +1,4 @@
-const { user } = require('@application/schemas');
+const { User } = require('@applicationSchema/schemas');
 
 const DEFAULT_PROJECTION = {
   createdAt: 0,
@@ -11,15 +11,25 @@ const DEFAULT_PROJECTION = {
   __v: 0
 };
 
-exports.getUser = async query => user.findOne(query, DEFAULT_PROJECTION).lean();
+exports.getUser = async query => User.findOne(query, DEFAULT_PROJECTION).lean();
 
-exports.getUsers = async query => user.find(query, DEFAULT_PROJECTION).lean();
+exports.getUsers = async (query, pagination) => {
+  const [users, total] = await Promise.all([
+    User.find(query, DEFAULT_PROJECTION)
+      .skip(pagination.page * pagination.limit)
+      .limit(pagination.limit)
+      .lean(),
+    User.countDocuments(query)
+  ]);
+
+  return { users, total };
+};
 
 exports.updateUser = async (filter, update) =>
-  user.findOneAndUpdate(filter, update, {
-    returnOriginal: false
-  });
+  User.findOneAndUpdate(filter, update, { new: true });
 
-exports.createUser = async data => user.create(data);
+exports.createUser = async data => User.create(data);
 
-exports.deleteUser = async query => user.deleteOne(query);
+exports.deleteUser = async query => User.deleteOne(query);
+
+exports.findByCredentials = async (email, password) => User.findByCredentials(email, password);

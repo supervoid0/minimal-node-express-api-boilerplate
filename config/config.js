@@ -7,8 +7,10 @@ const envVarsSchema = Joi.object({
     .valid('development', 'production', 'test', 'provision')
     .default('development'),
   PORT: Joi.number().default(4040),
-  MONGO_HOST: Joi.string().required().description('Mongo DB host url'),
+  MONGO_HOST: Joi.string().description('MongoDB host (used when MONGO_URI is not set)'),
   MONGO_PORT: Joi.number().default(27017),
+  MONGO_DB: Joi.string().default('app'),
+  MONGO_URI: Joi.string().description('Full MongoDB connection URI'),
   MONGOOSE_DEBUG: Joi.boolean().truthy('true').falsy('false').default(false),
   JWT_SECRET: Joi.string().min(16).required().description('JWT signing secret'),
   JWT_EXPIRATION: Joi.string().default('24h'),
@@ -20,10 +22,18 @@ const envVarsSchema = Joi.object({
   LOG_LEVEL: Joi.string()
     .valid('fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent')
     .default('info'),
-  TRUST_PROXY: Joi.boolean().truthy('true').falsy('false').default(false)
+  TRUST_PROXY: Joi.boolean().truthy('true').falsy('false').default(false),
+  METRICS_ENABLED: Joi.boolean().truthy('true').falsy('false').default(true)
 })
   .unknown()
-  .required();
+  .custom((value, helpers) => {
+    if (!value.MONGO_URI && !value.MONGO_HOST) {
+      return helpers.error('any.custom', {
+        message: 'Either MONGO_URI or MONGO_HOST must be provided'
+      });
+    }
+    return value;
+  });
 
 const { error, value: envVars } = envVarsSchema.validate(process.env, {
   abortEarly: false
@@ -33,13 +43,19 @@ if (error) {
   throw new Error(`Config validation error: ${error.details.map(d => d.message).join(', ')}`);
 }
 
+const mongoUri =
+  envVars.MONGO_URI ||
+  `mongodb://${envVars.MONGO_HOST}:${envVars.MONGO_PORT}/${envVars.MONGO_DB}`;
+
 const config = {
   env: envVars.NODE_ENV,
   port: envVars.PORT,
   mongooseDebug: envVars.MONGOOSE_DEBUG,
   mongo: {
+    uri: mongoUri,
     host: envVars.MONGO_HOST,
-    port: envVars.MONGO_PORT
+    port: envVars.MONGO_PORT,
+    db: envVars.MONGO_DB
   },
   jwtSecret: envVars.JWT_SECRET,
   jwtExpiration: envVars.JWT_EXPIRATION,
@@ -55,6 +71,7 @@ const config = {
   bodyLimit: envVars.BODY_LIMIT,
   logLevel: envVars.LOG_LEVEL,
   trustProxy: envVars.TRUST_PROXY,
+  metricsEnabled: envVars.METRICS_ENABLED,
   isProduction: envVars.NODE_ENV === 'production'
 };
 

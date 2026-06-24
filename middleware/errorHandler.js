@@ -3,6 +3,7 @@ const { ValidationError } = require('express-validation');
 const APIError = require('../server/helpers/APIError');
 const config = require('../config/config');
 const logger = require('../utils/logger');
+const { sendError } = require('../utils/response');
 
 const notFound = (req, res, next) => {
   next(new APIError(`Route not found: ${req.method} ${req.originalUrl}`, httpStatus.NOT_FOUND, true));
@@ -23,23 +24,32 @@ const errorConverter = (err, req, res, next) => {
   return next(err);
 };
 
-const errorHandler = (err, req, res, next) => {
+const errorHandler = (err, req, res, _next) => {
   const status = err.status || httpStatus.INTERNAL_SERVER_ERROR;
-  const response = {
-    status: 'error',
-    message: err.isPublic ? err.message : httpStatus[status],
-    ...(Object.keys(err.payload || {}).length && { payload: err.payload })
-  };
+  const message = err.isPublic ? err.message : httpStatus[status];
+  const details = {};
 
-  if (!config.isProduction) {
-    response.stack = err.stack;
+  if (!config.isProduction && err.stack) {
+    details.stack = err.stack;
+  }
+
+  if (Object.keys(err.payload || {}).length) {
+    Object.assign(details, err.payload);
   }
 
   if (status >= httpStatus.INTERNAL_SERVER_ERROR) {
-    logger.error({ err, req: { method: req.method, url: req.originalUrl } }, err.message);
+    logger.error(
+      { err, req: { id: req.id, method: req.method, url: req.originalUrl } },
+      err.message
+    );
   }
 
-  res.status(status).json(response);
+  return sendError(res, {
+    status,
+    message,
+    code: httpStatus[status] || 'INTERNAL_SERVER_ERROR',
+    ...(Object.keys(details).length && { details })
+  });
 };
 
 module.exports = {

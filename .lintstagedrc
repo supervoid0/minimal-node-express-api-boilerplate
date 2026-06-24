@@ -1,7 +1,6 @@
 {
-  "**/*.+(js|jsx|json|yml|yaml|css|less|scss|ts|tsx)": [
+  "**/*.+(js|json|md|yml|yaml)": [
     "prettier --write",
-    "eslint --fix",
-    "git add"
+    "eslint --fix"
   ]
 }

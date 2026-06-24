@@ -1,12 +1,28 @@
 const { Joi } = require('express-validation');
+const { USER_TYPES } = require('./user.constants');
 
-const objectIdPattern = /^[a-zA-Z0-9_-]+$/;
+const userIdPattern = /^U-[A-Z0-9]+$/;
+const strongPasswordPattern = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9])/;
+
+const userTypeValues = Object.values(USER_TYPES);
 
 exports.register = {
   body: Joi.object({
-    email: Joi.string().email().required(),
-    password: Joi.string().min(8).max(128).required(),
-    name: Joi.string().max(120).optional()
+    firstName: Joi.string().min(1).max(50).required(),
+    lastName: Joi.string().min(1).max(50).optional(),
+    email: Joi.string().email().max(50).required(),
+    password: Joi.string()
+      .min(8)
+      .max(128)
+      .pattern(strongPasswordPattern)
+      .required()
+      .messages({
+        'string.pattern.base':
+          'Password must include uppercase, lowercase, number, and special character'
+      }),
+    userType: Joi.string()
+      .valid(...userTypeValues)
+      .default(USER_TYPES.STANDARD)
   })
 };
 
@@ -22,23 +38,28 @@ exports.getUsers = {
     page: Joi.number().integer().min(1).default(1),
     limit: Joi.number().integer().min(1).max(100).default(10),
     email: Joi.string().email().optional(),
-    role: Joi.string().valid('user', 'admin').optional()
+    userType: Joi.string()
+      .valid(...userTypeValues)
+      .optional()
   })
 };
 
 exports.userIdParam = {
   params: Joi.object({
-    userID: Joi.string().pattern(objectIdPattern).required()
+    userID: Joi.string().pattern(userIdPattern).required()
   })
 };
 
 exports.updateUser = {
   params: Joi.object({
-    userID: Joi.string().pattern(objectIdPattern).required()
+    userID: Joi.string().pattern(userIdPattern).required()
   }),
   body: Joi.object({
-    name: Joi.string().max(120).optional(),
-    email: Joi.string().email().optional(),
-    role: Joi.string().valid('user', 'admin').optional()
+    firstName: Joi.string().min(1).max(50).optional(),
+    lastName: Joi.string().min(1).max(50).optional(),
+    email: Joi.string().email().max(50).optional(),
+    userType: Joi.string()
+      .valid(...userTypeValues)
+      .optional()
   }).min(1)
 };

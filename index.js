@@ -1,4 +1,4 @@
-const { initMongo } = require('@applicationSchema/schemas');
+const { initMongo, disconnectMongo } = require('@applicationSchema/schemas');
 const config = require('./config/config');
 const app = require('./config/express');
 const logger = require('./utils/logger');
@@ -6,23 +6,31 @@ const logger = require('./utils/logger');
 let server;
 
 async function start() {
-  await initMongo(config.mongo.host);
+  await initMongo(config.mongo.uri);
 
   server = app.listen(config.port, () => {
     logger.info({ port: config.port, env: config.env }, 'Server started');
   });
 }
 
-function shutdown(signal) {
+async function shutdown(signal) {
   logger.info({ signal }, 'Shutdown signal received');
 
   if (!server) {
     process.exit(0);
+    return;
   }
 
-  server.close(() => {
-    logger.info('Graceful shutdown complete');
-    process.exit(0);
+  server.close(async () => {
+    try {
+      await disconnectMongo();
+      logger.info('Database connection closed');
+      logger.info('Graceful shutdown complete');
+      process.exit(0);
+    } catch (err) {
+      logger.error({ err }, 'Error during shutdown');
+      process.exit(1);
+    }
   });
 
   setTimeout(() => {
